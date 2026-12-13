@@ -1,0 +1,41 @@
+# Weekly database backup (the Supabase free plan has no automatic backups).
+# Saves schema + data as a workflow artifact kept for 90 days.
+#
+# The dump contains guests' inquiry details: keep this repository PRIVATE.
+#
+# Repository secret: SUPABASE_DB_URL
+#   Supabase → Connect → Session pooler connection string (with the database password).
+
+name: Supabase backup
+
+on:
+  schedule:
+    - cron: "41 2 * * 0" # Sundays, 02:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Dump schema and data
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          mkdir -p backup
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" --data-only -f backup/data.sql
+          ls -la backup
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: backup/
+          retention-days: 90
